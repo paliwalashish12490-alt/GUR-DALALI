@@ -194,6 +194,7 @@ class _HomePageState extends State<HomePage> {
         Wrap(spacing: 8, children: [
           FilledButton.tonalIcon(onPressed: monthlyReport, icon: const Icon(Icons.picture_as_pdf), label: Text(t('मासिक PDF / प्रिंट', 'Monthly PDF / Print'))),
           OutlinedButton.icon(onPressed: shareDealList, icon: const Icon(Icons.share), label: Text(t('WhatsApp / शेयर', 'WhatsApp / Share'))),
+          OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PartyLedgerPage(deals: deals, hindi: widget.hindi))), icon: const Icon(Icons.menu_book), label: Text(t('पार्टी लेजर', 'Party Ledger'))),
         ]),
         const SizedBox(height: 8),
         Text(t('सौदों की सूची', 'Deal records'), style: Theme.of(context).textTheme.titleMedium),
@@ -213,6 +214,94 @@ class _HomePageState extends State<HomePage> {
   Widget _stat(String label, String value) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Text(label), const SizedBox(height: 4), Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))
   ]);
+}
+
+
+class _PartyEntry {
+  final Deal deal;
+  final bool isBuyer;
+  const _PartyEntry(this.deal, this.isBuyer);
+  String get party => isBuyer ? deal.buyer : deal.seller;
+  double get charge => deal.bags * 0.70;
+  double get received => isBuyer ? deal.buyerPaid : deal.sellerPaid;
+  double get balance => charge - received;
+}
+
+class PartyLedgerPage extends StatelessWidget {
+  final List<Deal> deals;
+  final bool hindi;
+  const PartyLedgerPage({super.key, required this.deals, required this.hindi});
+  String t(String hi, String en) => hindi ? hi : en;
+
+  @override
+  Widget build(BuildContext context) {
+    final Map<String, List<_PartyEntry>> ledger = {};
+    for (final d in deals) {
+      ledger.putIfAbsent(d.buyer, () => []).add(_PartyEntry(d, true));
+      ledger.putIfAbsent(d.seller, () => []).add(_PartyEntry(d, false));
+    }
+    final names = ledger.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return Scaffold(
+      appBar: AppBar(title: Text(t('पार्टी लेजर', 'Single Party Ledger'))),
+      body: names.isEmpty
+          ? Center(child: Text(t('अभी कोई पार्टी रिकॉर्ड नहीं है।', 'No party records yet.')))
+          : ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: names.length,
+              itemBuilder: (context, i) {
+                final name = names[i];
+                final entries = ledger[name]!;
+                final total = entries.fold<double>(0, (v, e) => v + e.charge);
+                final received = entries.fold<double>(0, (v, e) => v + e.received);
+                final balance = total - received;
+                return Card(
+                  child: ListTile(
+                    leading: const CircleAvatar(child: Icon(Icons.person)),
+                    title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text('${t("सौदे", "Deals")}: ${entries.length}  •  ${t("कुल दलाली", "Total")}: ${money.format(total)}\n${t("जमा", "Received")}: ${money.format(received)}  •  ${t("बकाया", "Balance")}: ${money.format(balance)}'),
+                    isThreeLine: true,
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PartyLedgerDetailPage(party: name, entries: entries, hindi: hindi))),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+class PartyLedgerDetailPage extends StatelessWidget {
+  final String party;
+  final List<_PartyEntry> entries;
+  final bool hindi;
+  const PartyLedgerDetailPage({super.key, required this.party, required this.entries, required this.hindi});
+  String t(String hi, String en) => hindi ? hi : en;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = entries.fold<double>(0, (v, e) => v + e.charge);
+    final received = entries.fold<double>(0, (v, e) => v + e.received);
+    final balance = total - received;
+    return Scaffold(
+      appBar: AppBar(title: Text(party)),
+      body: ListView(padding: const EdgeInsets.all(12), children: [
+        Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(party, style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Text('${t("कुल दलाली", "Total brokerage")}: ${money.format(total)}'),
+          Text('${t("कुल जमा", "Total received")}: ${money.format(received)}'),
+          Text('${t("बाकी बकाया", "Outstanding balance")}: ${money.format(balance)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        ]))),
+        Text(t('लेन-देन विवरण', 'Transaction details'), style: Theme.of(context).textTheme.titleMedium),
+        ...entries.map((e) => Card(child: ListTile(
+          title: Text('${dateFmt.format(DateTime.parse(e.deal.date))} • ${e.deal.item}'),
+          subtitle: Text('${e.isBuyer ? t("खरीदार", "Buyer") : t("विक्रेता", "Seller")} • ${e.deal.bags} ${t("बोरी", "bags")} × ₹0.70\n${t("दलाली", "Charge")}: ${money.format(e.charge)} • ${t("जमा", "Received")}: ${money.format(e.received)}'),
+          trailing: Text(money.format(e.balance), style: TextStyle(fontWeight: FontWeight.bold, color: e.balance > 0 ? Colors.red : Colors.green)),
+          isThreeLine: true,
+        ))),
+      ]),
+    );
+  }
 }
 
 class DealForm extends StatefulWidget {
