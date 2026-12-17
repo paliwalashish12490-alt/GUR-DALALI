@@ -48,3 +48,7 @@ This is a starter version. Test calculations and PDF output with sample deals be
 6. Tap the APK on your phone to install. Android may ask you to allow installation from that browser/file manager.
 
 This cloud build requires a GitHub account and internet. Do not share your Gmail password or GitHub login details with anyone.
+
+
+## Added: Single Party Ledger
+Open the Party Ledger button on the home screen to view each buyer/seller party separately. Tap a party to see its deal-wise brokerage charged, amount received, and outstanding balance. Each deal is attributed to the buyer and seller separately at ₹0.70 per bag.
